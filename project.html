@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Mini E-Commerce Portal (Demo)</title>
+  <style>
+    /* ---------- Basic layout ---------- */
+    :root{--accent:#0b76ef;--muted:#666;--bg:#f6f8fb}
+    *{box-sizing:border-box;font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial}
+    body{margin:0;background:var(--bg);color:#111}
+    header{background:white;border-bottom:1px solid #e6e9ef;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50}
+    .brand{display:flex;gap:12px;align-items:center}
+    .brand h1{font-size:18px;margin:0;color:var(--accent)}
+    nav{display:flex;gap:8px}
+    nav a{padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--muted)}
+    nav a.active{background:#eef6ff;color:var(--accent);font-weight:600}
+    .controls{display:flex;gap:8px;align-items:center}
+    button, .link-btn{background:var(--accent);color:white;border:none;padding:8px 12px;border-radius:8px;cursor:pointer}
+    .link-btn{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+
+    main{padding:20px;max-width:1100px;margin:20px auto}
+    .grid{display:grid;gap:16px}
+
+    /* --------- Home / Products --------- */
+    .products{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));}
+    .card{background:white;border-radius:12px;padding:12px;box-shadow:0 6px 18px rgba(20,20,40,0.04);display:flex;flex-direction:column}
+    .card img{width:100%;height:150px;object-fit:cover;border-radius:8px}
+    .card h3{margin:8px 0 4px;font-size:16px}
+    .card p{margin:0;color:var(--muted);font-size:13px}
+    .card .price{margin-top:8px;font-weight:700}
+    .card .cta{display:flex;gap:8px;margin-top:12px}
+
+    /* --------- Forms & auth --------- */
+    .form{background:white;padding:18px;border-radius:12px;max-width:520px}
+    label{display:block;margin:10px 0 6px;font-weight:600}
+    input,select,textarea{width:100%;padding:10px;border:1px solid #e4e7ee;border-radius:8px}
+    .err{color:#c33;font-size:13px;margin-top:6px}
+    .muted{color:var(--muted);font-size:13px}
+
+    /* --------- dashboard lists --------- */
+    .list{background:white;padding:12px;border-radius:10px}
+    .list-item{display:flex;align-items:center;gap:12px;border-bottom:1px dashed #eef2f6;padding:10px 0}
+    .list-item:last-child{border-bottom:none}
+
+    /* --------- small screens --------- */
+    @media (max-width:720px){
+      header{flex-wrap:wrap;gap:10px}
+      nav{overflow:auto;padding-bottom:6px}
+      .card img{height:120px}
+    }
+
+    /* ------- small helper UI ------- */
+    .badge{background:#eef6ff;color:var(--accent);padding:6px 10px;border-radius:999px;font-weight:700}
+    footer{padding:20px;text-align:center;color:var(--muted)}
+
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none"><rect width="24" height="24" rx="6" fill="#0b76ef"/><path d="M6 12h12" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <h1>ShopEasy</h1>
+    </div>
+    <nav id="main-nav">
+      <a href="#home" data-route="home" class="active">Home</a>
+      <a href="#products" data-route="products">Products</a>
+      <a href="#contact" data-route="contact">Contact Us</a>
+      <a href="#about" data-route="about">About Us</a>
+      <a href="#dashboard" data-route="dashboard">My Account</a>
+    </nav>
+    <div class="controls">
+      <span id="user-greet" class="muted">Not signed in</span>
+      <button id="btn-login">Login</button>
+      <button id="btn-register" class="link-btn">Register</button>
+    </div>
+  </header>
+
+  <main id="app">
+    <!-- Content is injected here by JS - SPA style -->
+  </main>
+
+  <footer>
+    Demo E-Commerce Portal — Features: Navigation, Registration/Login Validation, Orders, Wishlist, Reviews, Customer Care, Reporting.
+  </footer>
+
+  <script>
+  // ---------- Sample data ----------
+  const sampleProducts = [
+    {id:1, title:'Wireless Headphones', price:1799, img:'https://images.unsplash.com/photo-1585386959984-a4155224d3f0?auto=format&fit=crop&w=800&q=60'},
+    {id:2, title:'Smart Watch Series 5', price:4999, img:'https://images.unsplash.com/photo-1519741490416-44f2f5f63b4b?auto=format&fit=crop&w=800&q=60'},
+    {id:3, title:'Running Shoes', price:2599, img:'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=60'},
+    {id:4, title:'Bluetooth Speaker', price:1299, img:'https://images.unsplash.com/photo-1518441902112-47f7e55d3fbc?auto=format&fit=crop&w=800&q=60'},
+    {id:5, title:'Backpack 20L', price:899, img:'https://images.unsplash.com/photo-1556909218-9e20b0f4f8b2?auto=format&fit=crop&w=800&q=60'}
+  ];
+
+  // ---------- Utilities ----------
+  const $ = sel => document.querySelector(sel);
+  const app = $('#app');
+  let state = {
+    currentUser: null,
+    products: sampleProducts,
+    orders: JSON.parse(localStorage.getItem('orders') || '[]'),
+    wishlist: JSON.parse(localStorage.getItem('wishlist') || '[]'),
+    reviews: JSON.parse(localStorage.getItem('reviews') || '[]'),
+    contacts: JSON.parse(localStorage.getItem('contacts') || '[]')
+  };
+
+  // ---------- Routing & Rendering ----------
+  function setActiveNav(route){
+    document.querySelectorAll('#main-nav a').forEach(a => a.classList.toggle('active', a.dataset.route===route));
+  }
+
+  function render(){
+    const route = location.hash.replace('#','') || 'home';
+    setActiveNav(route);
+    if(route==='home') renderHome();
+    else if(route==='products') renderProducts();
+    else if(route==='contact') renderContact();
+    else if(route==='about') renderAbout();
+    else if(route==='register') renderRegister();
+    else if(route==='login') renderLogin();
+    else if(route==='dashboard') renderDashboard();
+    else renderHome();
+  }
+
+  window.addEventListener('hashchange',render);
+  window.addEventListener('load',()=>{
+    updateHeader(); render();
+  });
+
+  // ---------- Header controls ----------
+  $('#btn-login').addEventListener('click',()=> location.hash='login');
+  $('#btn-register').addEventListener('click',()=> location.hash='register');
+
+  function updateHeader(){
+    const name = state.currentUser ? state.currentUser.name : null;
+    $('#user-greet').textContent = name ? `Hello, ${name}` : 'Not signed in';
+    $('#btn-login').textContent = state.currentUser ? 'Logout' : 'Login';
+    $('#btn-login').onclick = state.currentUser ? doLogout : () => location.hash='login';
+    $('#btn-register').style.display = state.currentUser ? 'none' : 'inline-block';
+  }
+
+  function doLogout(){ state.currentUser=null; updateHeader(); alert('Logged out'); location.hash='home'; }
+
+  // ---------- Pages ----------
+  function renderHome(){
+    app.innerHTML = `
+      <section class="grid">
+        <div class="card" style="display:flex;align-items:center;gap:12px">
+          <div>
+            <h2>Welcome to ShopEasy</h2>
+            <p class="muted">A simple demo e-commerce portal showing navigation, forms validation, orders & wishlist.</p>
+            <div style="margin-top:12px"><span class="badge">Free demo</span></div>
+          </div>
+          <img src="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=600&q=60" style="width:360px;height:140px;object-fit:cover;border-radius:10px;margin-left:auto"/>
+        </div>
+
+        <div>
+          <h3 style="margin:8px 0">Featured Products</h3>
+          <div class="grid products" id="products-grid"></div>
+        </div>
+
+        <div class="card">
+          <h3>Your quick actions</h3>
+          <p class="muted">Add items to wishlist, write reviews, or place a simulated order.</p>
+          <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+            <button onclick="location.hash='products'">Browse Products</button>
+            <button onclick="location.hash='dashboard'">My Account</button>
+            <button onclick="location.hash='contact'" class="link-btn">Contact Support</button>
+          </div>
+        </div>
+      </section>
+    `;
+    const pg = $('#products-grid');
+    state.products.forEach(p=>{
+      const el = document.createElement('div'); el.className='card';
+      el.innerHTML = `
+        <img src="${p.img}" alt="${p.title}" />
+        <h3>${p.title}</h3>
+        <p class="muted">Short description for ${p.title}.</p>
+        <div class="price">₹${p.price}</div>
+        <div class="cta">
+          <button onclick="addToCart(${p.id})">Buy Now</button>
+          <button onclick="toggleWishlist(${p.id})" class="link-btn">Wishlist</button>
+        </div>
+      `;
+      pg.appendChild(el);
+    });
+  }
+
+  function renderProducts(){
+    app.innerHTML = `<div><h2>Products</h2><div class="grid products" id="all-products"></div></div>`;
+    const pg = $('#all-products');
+    state.products.forEach(p=>{
+      const el = document.createElement('div'); el.className='card';
+      el.innerHTML = `
+        <img src="${p.img}" alt="${p.title}" />
+        <h3>${p.title}</h3>
+        <p class="muted">Product details and specifications.</p>
+        <div class="price">₹${p.price}</div>
+        <div class="cta">
+          <button onclick="addToCart(${p.id})">Buy Now</button>
+          <button onclick="toggleWishlist(${p.id})" class="link-btn">Wishlist</button>
+          <button onclick="openReport(${p.id})" class="link-btn">Report</button>
+        </div>
+        <div style="margin-top:10px">
+          <strong>Reviews</strong>
+          <div id="reviews-${p.id}" style="margin-top:8px"></div>
+          <div style="margin-top:8px">
+            <input placeholder="Write a short review" id="rev-input-${p.id}" />
+            <button onclick="submitReview(${p.id})">Submit</button>
+          </div>
+        </div>
+      `;
+      pg.appendChild(el);
+      renderReviewsForProduct(p.id);
+    });
+  }
+
+  function renderContact(){
+    app.innerHTML = `
+      <div class="form">
+        <h2>Contact Us / Customer Care</h2>
+        <p class="muted">Fill this form and our demo support team will respond (simulation).</p>
+        <label>Name</label>
+        <input id="contact-name" />
+        <label>Email</label>
+        <input id="contact-email" />
+        <label>Message</label>
+        <textarea id="contact-msg"></textarea>
+        <div style="margin-top:12px;display:flex;gap:8px">
+          <button onclick="submitContact()">Submit</button>
+          <button class="link-btn" onclick="location.hash='home'">Cancel</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderAbout(){
+    app.innerHTML = `
+      <div class="card">
+        <h2>About ShopEasy</h2>
+        <p class="muted">This is a lightweight demo application created to showcase frontend features: navigation, validation, simple state management (localStorage), and UI elements for orders, wishlist, reviews, customer care and reporting.</p>
+      </div>
+    `;
+  }
+
+  // ---------- Auth: Register & Login with validation ----------
+  function renderRegister(){
+    app.innerHTML = `
+      <div class="form">
+        <h2>Create account</h2>
+        <label>Full name</label>
+        <input id="reg-name" placeholder="Your name" />
+        <div id="err-name" class="err"></div>
+
+        <label>Email</label>
+        <input id="reg-email" placeholder="you@example.com" />
+        <div id="err-email" class="err"></div>
+
+        <label>Phone (10 digits)</label>
+        <input id="reg-phone" placeholder="9876543210" />
+        <div id="err-phone" class="err"></div>
+
+        <label>Password</label>
+        <input id="reg-pass" type="password" placeholder="Min 6 chars, 1 number" />
+        <div id="err-pass" class="err"></div>
+
+        <label>Confirm password</label>
+        <input id="reg-pass2" type="password" />
+        <div id="err-pass2" class="err"></div>
+
+        <div style="margin-top:10px"><input type="checkbox" id="reg-terms" /> <label for="reg-terms" style="display:inline">I agree to the Terms</label></div>
+        <div id="err-terms" class="err"></div>
+
+        <div style="margin-top:12px;display:flex;gap:8px">
+          <button onclick="submitRegister()">Create account</button>
+          <button class="link-btn" onclick="location.hash='home'">Cancel</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderLogin(){
+    app.innerHTML = `
+      <div class="form">
+        <h2>Login</h2>
+        <label>Email</label>
+        <input id="login-email" />
+        <div id="login-err-email" class="err"></div>
+        <label>Password</label>
+        <input id="login-pass" type="password" />
+        <div id="login-err-pass" class="err"></div>
+        <div style="margin-top:12px;display:flex;gap:8px">
+          <button onclick="submitLogin()">Login</button>
+          <button class="link-btn" onclick="location.hash='register'">Register</button>
+        </div>
+      </div>
+    `;
+  }
+
+  // ---------- Simple dashboard: Orders, Wishlist, Reviews, Customer Care and Reporting ----------
+  function renderDashboard(){
+    if(!state.currentUser){
+      app.innerHTML = `<div class="card"><h3>Please sign in to view your account.</h3><div style="margin-top:8px"><button onclick="location.hash='login'">Login</button></div></div>`;
+      return;
+    }
+    app.innerHTML = `
+      <div style="display:flex;gap:16px;flex-wrap:wrap">
+        <div style="flex:1;min-width:300px">
+          <h3>Orders</h3>
+          <div id="orders-list" class="list"></div>
+        </div>
+        <div style="flex:1;min-width:300px">
+          <h3>Wishlist</h3>
+          <div id="wishlist-list" class="list"></div>
+        </div>
+        <div style="flex:1;min-width:300px">
+          <h3>Reviews & Comments</h3>
+          <div id="reviews-list" class="list"></div>
+        </div>
+      </div>
+
+      <div style="margin-top:16px" class="card">
+        <h3>Customer Care</h3>
+        <p class="muted">Previous messages</p>
+        <div id="contacts-list" class="list" style="margin-top:8px"></div>
+      </div>
+
+    `;
+    renderOrders(); renderWishlist(); renderReviewsList(); renderContacts();
+  }
+
+  function renderOrders(){
+    const out = $('#orders-list'); out.innerHTML='';
+    const userOrders = state.orders.filter(o=>o.userEmail===state.currentUser.email);
+    if(!userOrders.length) out.innerHTML='<div class="muted">No orders yet. Buy a product to create an order.</div>';
+    userOrders.forEach(o=>{
+      const it = document.createElement('div'); it.className='list-item';
+      it.innerHTML = `<div style="flex:1"><strong>${o.title}</strong><div class="muted">₹${o.price} • ${new Date(o.date).toLocaleString()}</div></div><div><button onclick="reportOrder('${o.id}')" class="link-btn">Report</button></div>`;
+      out.appendChild(it);
+    });
+  }
+
+  function renderWishlist(){
+    const out = $('#wishlist-list'); out.innerHTML='';
+    const userWL = state.wishlist.filter(w=>w.userEmail=== (state.currentUser?state.currentUser.email:''));
+    if(!userWL.length) out.innerHTML='<div class="muted">Wishlist is empty. Add items from Products.</div>';
+    userWL.forEach(w=>{
+      const prod = state.products.find(p=>p.id===w.productId);
+      const it = document.createElement('div'); it.className='list-item';
+      it.innerHTML = `<img src="${prod.img}" style="width:60px;height:45px;object-fit:cover;border-radius:6px"/><div style="flex:1"><strong>${prod.title}</strong><div class="muted">₹${prod.price}</div></div><div><button onclick="removeFromWishlist(${prod.id})">Remove</button><button class="link-btn" onclick="placeOrder(${prod.id})">Buy</button></div>`;
+      out.appendChild(it);
+    });
+  }
+
+  function renderReviewsList(){
+    const out = $('#reviews-list'); out.innerHTML='';
+    const userReviews = state.reviews.filter(r=>r.userEmail=== (state.currentUser?state.currentUser.email:''));
+    if(!userReviews.length) out.innerHTML='<div class="muted">No reviews yet.</div>';
+    userReviews.forEach(r=>{
+      const it = document.createElement('div'); it.className='list-item';
+      it.innerHTML = `<div style="flex:1"><strong>${r.productTitle}</strong><div class="muted">${r.text}</div></div><div>${new Date(r.date).toLocaleDateString()}</div>`;
+      out.appendChild(it);
+    });
+  }
+
+  function renderContacts(){
+    const out = $('#contacts-list'); out.innerHTML='';
+    const mine = state.contacts.filter(c=>c.email=== (state.currentUser?state.currentUser.email:''));
+    if(!mine.length) out.innerHTML='<div class="muted">No messages found.</div>';
+    mine.forEach(c=>{
+      const it = document.createElement('div'); it.className='list-item';
+      it.innerHTML = `<div style="flex:1"><strong>${c.name}</strong><div class="muted">${c.message}</div></div><div>${new Date(c.date).toLocaleString()}</div>`;
+      out.appendChild(it);
+    });
+  }
+
+  // ---------- Actions: cart/wishlist/orders/reviews/contact/report ----------
+  window.addToCart = function(id){
+    const prod = state.products.find(p=>p.id===id);
+    if(!state.currentUser) { if(confirm('Sign in to place an order?')) location.hash='login'; return; }
+    placeOrder(id);
+  }
+
+  window.placeOrder = function(id){
+    const prod = state.products.find(p=>p.id===id);
+    const order = {id: 'ORD'+Date.now(), userEmail: state.currentUser.email, title: prod.title, price: prod.price, date: Date.now()};
+    state.orders.push(order); localStorage.setItem('orders', JSON.stringify(state.orders));
+    alert('Order placed (simulation): '+order.id);
+    renderOrders();
+  }
+
+  window.toggleWishlist = function(id){
+    if(!state.currentUser){ if(confirm('Sign in to manage wishlist?')) location.hash='login'; return; }
+    const existing = state.wishlist.find(w=>w.productId===id && w.userEmail===state.currentUser.email);
+    if(existing){ state.wishlist = state.wishlist.filter(w=>!(w.productId===id && w.userEmail===state.currentUser.email)); }
+    else state.wishlist.push({productId:id,userEmail:state.currentUser.email});
+    localStorage.setItem('wishlist', JSON.stringify(state.wishlist));
+    alert(existing? 'Removed from wishlist' : 'Added to wishlist');
+    renderWishlist();
+  }
+
+  window.removeFromWishlist = function(id){
+    if(!state.currentUser) return; state.wishlist = state.wishlist.filter(w=>!(w.productId===id && w.userEmail===state.currentUser.email)); localStorage.setItem('wishlist', JSON.stringify(state.wishlist)); renderWishlist();
+  }
+
+  window.submitReview = function(productId){
+    const inp = $(`#rev-input-${productId}`);
+    if(!state.currentUser){ alert('Sign in to post a review'); location.hash='login'; return; }
+    const text = inp.value.trim(); if(!text) return alert('Please write a short review');
+    const prod = state.products.find(p=>p.id===productId);
+    const rev = {id:'R'+Date.now(), userEmail:state.currentUser.email, productId, productTitle:prod.title, text, date:Date.now()};
+    state.reviews.push(rev); localStorage.setItem('reviews', JSON.stringify(state.reviews)); inp.value=''; renderReviewsForProduct(productId); renderReviewsList();
+  }
+
+  function renderReviewsForProduct(productId){
+    const container = $(`#reviews-${productId}`);
+    if(!container) return;
+    const list = state.reviews.filter(r=>r.productId===productId);
+    container.innerHTML = list.map(r=>`<div style="border-bottom:1px dashed #eef2f6;padding:6px 0"><strong>${r.userEmail}</strong><div class="muted">${r.text}</div></div>`).join('');
+  }
+
+  window.openReport = function(productId){
+    const reason = prompt('Report product: please provide a short reason');
+    if(!reason) return alert('Report cancelled');
+    alert('Report submitted. (Demo)\nProduct ID: '+productId+'\nReason: '+reason);
+  }
+
+  window.reportOrder = function(orderId){
+    const reason = prompt('Report order: short reason'); if(!reason) return; alert('Report submitted for order '+orderId+' (demo).');
+  }
+
+  window.submitContact = function(){
+    const name = $('#contact-name').value.trim(); const email = $('#contact-email').value.trim(); const msg = $('#contact-msg').value.trim();
+    if(!name || !email || !msg) return alert('Please fill all fields');
+    const record = {id:'C'+Date.now(), name, email, message:msg, date:Date.now()};
+    state.contacts.push(record); localStorage.setItem('contacts', JSON.stringify(state.contacts));
+    alert('Message submitted (demo). Our team will contact you.'); location.hash='home';
+  }
+
+  // ---------- Auth storage (simple, localStorage-based demo) ----------
+  function validateEmail(email){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email); }
+  function validatePhone(p){ return /^\d{10}$/.test(p); }
+
+  window.submitRegister = function(){
+    // clear errors
+    ['err-name','err-email','err-phone','err-pass','err-pass2','err-terms'].forEach(id=>$("#"+id).textContent='');
+    const name = $('#reg-name').value.trim(); const email = $('#reg-email').value.trim(); const phone = $('#reg-phone').value.trim();
+    const pass = $('#reg-pass').value; const pass2 = $('#reg-pass2').value; const terms = $('#reg-terms').checked;
+    let ok=true;
+    if(name.length<3){ $('#err-name').textContent='Enter at least 3 characters'; ok=false; }
+    if(!validateEmail(email)){ $('#err-email').textContent='Enter a valid email'; ok=false; }
+    if(!validatePhone(phone)){ $('#err-phone').textContent='Enter a valid 10-digit phone number'; ok=false; }
+    if(pass.length<6 || !/\d/.test(pass)){ $('#err-pass').textContent='Password must be 6+ chars and include a number'; ok=false; }
+    if(pass!==pass2){ $('#err-pass2').textContent='Passwords do not match'; ok=false; }
+    if(!terms){ $('#err-terms').textContent='You must accept terms'; ok=false; }
+    if(!ok) return;
+
+    // store user
+    const users = JSON.parse(localStorage.getItem('users') || '[]');
+    if(users.find(u=>u.email===email)) return alert('An account with this email already exists');
+    const newUser = {name, email, phone, password:pass};
+    users.push(newUser); localStorage.setItem('users', JSON.stringify(users));
+    alert('Account created — you can now login'); location.hash='login';
+  }
+
+  window.submitLogin = function(){
+    $('#login-err-email').textContent=''; $('#login-err-pass').textContent='';
+    const email = $('#login-email').value.trim(); const pass = $('#login-pass').value;
+    if(!validateEmail(email)){ $('#login-err-email').textContent='Enter a valid email'; return; }
+    if(!pass) { $('#login-err-pass').textContent='Enter your password'; return; }
+    const users = JSON.parse(localStorage.getItem('users') || '[]');
+    const found = users.find(u=>u.email===email && u.password===pass);
+    if(!found) { $('#login-err-pass').textContent='Invalid email or password'; return; }
+    state.currentUser = found; updateHeader(); alert('Welcome, '+found.name); location.hash='dashboard';
+  }
+
+  // ---------- initialize: render reviews and wishlist/orders from storage ----------
+  // Re-render product review containers if on products
+  function hydrate(){
+    renderReviewsForProduct = renderReviewsForProduct; // noop to keep linter quiet
+  }
+
+  </script>
+</body>
+</html>
